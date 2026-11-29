@@ -1,0 +1,46 @@
+name: enum
+on: [push]
+permissions:
+  contents: read
+jobs:
+  enumerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: zz
+          key: enum-f766d8ed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enum-art
+          path: .github
+      - name: enumerar as rotas twirp do cliente instalado no runner
+        run: |
+          echo "--- servicos e metodos citados pelo codigo das acoes ---"
+          grep -rhoE "github\.actions\.results\.api\.v1\.[A-Za-z]+/[A-Za-z]+" /home/runner/work/_actions /opt/actionarchivecache 2>/dev/null | sort -u
+          echo "--- outros namespaces twirp ---"
+          grep -rhoE "/twirp/[A-Za-z0-9._]+/[A-Za-z]+" /home/runner/work/_actions /opt/actionarchivecache 2>/dev/null | sort -u | head -20
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const t = process.env.ACTIONS_RUNTIME_TOKEN;
+            const ru = (process.env.ACTIONS_RESULTS_URL || '').replace(/\/$/, '');
+            const c = JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString());
+            core.info('SCP=' + String(c.scp));
+            const Z = '00000000-0000-0000-0000-000000000000';
+            const probes = [
+              ['ArtifactService', 'ListArtifacts', { workflow_run_backend_id: Z, workflow_job_run_backend_id: Z }],
+              ['ArtifactService', 'ListArtifacts', { workflow_run_backend_id: Z, workflow_job_run_backend_id: Z, name_filter: '' }],
+              ['CacheService', 'GetCacheEntryDownloadURL', { key: 'enum-f766d8ed', restore_keys: [''], version: 'c'.repeat(64) }],
+              ['CacheService', 'ListCacheEntries', {}],
+              ['CacheService', 'LookupCacheEntry', { key: 'enum-f766d8ed', version: 'c'.repeat(64) }],
+              ['ArtifactService', 'DeleteArtifact', { workflow_run_backend_id: Z, workflow_job_run_backend_id: Z, name: 'x' }],
+            ];
+            for (const [svc, m, body] of probes) {
+              const r = await fetch(`${ru}/twirp/github.actions.results.api.v1.${svc}/${m}`, {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              });
+              core.info(`${svc}/${m} -> ${r.status} ${(await r.text()).slice(0, 150)}`);
+            }

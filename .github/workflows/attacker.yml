@@ -1,0 +1,19 @@
+name: attacker
+on: [push]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: semear o meu proprio cache, para o controle positivo
+        run: mkdir -p meu && echo meu > meu/x.txt
+      - uses: actions/cache@v4
+        with:
+          path: meu
+          key: meu-cache-f766d8ed
+      - name: sondar
+        run: python3 .github/probe.py
+        env:
+          VICTIM_SCP: ${{ vars.VICTIM_SCP }}
